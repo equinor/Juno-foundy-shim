@@ -1,0 +1,42 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "foundry-agent-shim"
+version = "0.1.0"
+description = "Loopback OpenAI-compatible shim that translates /v1/responses into Azure Foundry agent_reference calls."
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "MIT" }
+authors = [{ name = "Juno" }]
+keywords = ["azure", "foundry", "openai", "jupyter-ai", "shim", "agent"]
+
+dependencies = [
+    "fastapi>=0.110",
+    "uvicorn[standard]>=0.27",
+    "openai>=1.40",
+    "azure-identity>=1.16",
+    # 2.x exposes get_openai_client(); agent_reference is a preview body extension.
+    # VERIFY agent_reference acceptance against the target Foundry API version.
+    "azure-ai-projects>=2.0.0",
+    "httpx>=0.27",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.0",
+    "httpx>=0.27",
+]
+
+[project.scripts]
+foundry-shim = "foundry_shim.server:main"
+
+[project.urls]
+Homepage = "https://github.com/Juno/Juno-foundy-shim"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

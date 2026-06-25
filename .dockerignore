@@ -1,0 +1,16 @@
+# Build context excludes — keep secrets and local cruft out of the image.
+.env
+.env.*
+!.env.example
+.git
+.github
+.gitignore
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.venv/
+venv/
+dist/
+build/
+*.egg-info/
+tests/
