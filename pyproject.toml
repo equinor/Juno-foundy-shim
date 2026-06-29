@@ -33,7 +33,7 @@ dev = [
 foundry-shim = "foundry_shim.server:main"
 
 [project.urls]
-Homepage = "https://github.com/Juno/Juno-foundy-shim"
+Homepage = "https://github.com/equinor/Juno-foundy-shim"
 
 [tool.setuptools.packages.find]
 where = ["src"]

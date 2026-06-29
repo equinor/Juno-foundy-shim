@@ -76,12 +76,7 @@ The Dockerfile layers onto a Nebari single-user base and installs into
 docker build -t myreg/foundry-shim:latest .
 ```
 
-Pull source straight from the public repo instead of a local checkout:
-
-```powershell
-docker build -t myreg/foundry-shim:latest `
-  --build-arg PIP_SOURCE="git+https://github.com/Juno/Juno-foundy-shim.git" .
-```
+The shim is installed from the local source tree in the build context.
 
 Then point `default_images.jupyterlab` at the image and inject config via
 `jupyterhub.overrides.singleuser.extraEnv` (+ `secretKeyRef` for `SHIM_API_KEY`

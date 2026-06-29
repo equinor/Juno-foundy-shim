@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import logging
 from typing import Any
 
@@ -36,6 +37,12 @@ def create_app(settings: Settings | None = None, client: FoundryClient | None = 
             raise HTTPException(status_code=400, detail=f"Invalid JSON body: {exc}") from exc
         if not isinstance(payload, dict):
             raise HTTPException(status_code=400, detail="Request body must be a JSON object.")
+        if logger.isEnabledFor(logging.DEBUG):
+            logger.debug(
+                "Inbound %s body: %s",
+                request.url.path,
+                _safe_json(payload),
+            )
         return payload
 
     @app.get("/healthz")

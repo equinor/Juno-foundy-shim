@@ -16,9 +16,17 @@ from .config import ConfigError, Settings
 
 logger = logging.getLogger("foundry_shim.foundry")
 
-# Body keys we never forward verbatim; ``model`` is mapped to an agent and
-# ``stream`` is controlled by the endpoint, not the caller's body copy.
-_DROPPED_KEYS = {"model", "extra_body"}
+# Body keys we never forward verbatim. ``extra_body`` is unwrapped by the shim
+# and ``client_metadata`` is emitted by some clients (e.g. Codex) but rejected
+# by Responses.create(); drop both regardless of mode.
+_ALWAYS_DROPPED = {"extra_body", "client_metadata"}
+
+# Keys owned by the Foundry **agent** and forbidden alongside an
+# ``agent_reference`` ("Not allowed when agent is specified."): the served model
+# is fixed by the agent, and ``instructions``/``tools`` come from the agent's own
+# config. These are dropped only in agent mode; in model-passthrough mode they
+# are forwarded so client-side (e.g. Jupyter) MCP tools work.
+_AGENT_DROPPED = {"model", "instructions", "tools"}
 
 
 class AgentResolutionError(ConfigError):
@@ -56,7 +64,18 @@ class FoundryClient:
         kwargs: dict[str, Any] = {}
         if self._settings.api_version:
             kwargs["api_version"] = self._settings.api_version
-        return project.get_openai_client(**kwargs)
+        # Pin base_url explicitly. Per the azure-ai-projects contract the default
+        # is "{endpoint}/openai/v1", but some SDK builds leave it unset, which
+        # yields a client that POSTs to a bare "/responses" (httpx then raises
+        # "Request URL is missing an 'http://' or 'https://' protocol"). Passing
+        # base_url through to the OpenAI constructor is a documented override and
+        # makes the target deterministic across SDK versions.
+        base_url = self._settings.openai_base_url
+        if base_url:
+            kwargs.setdefault("base_url", base_url)
+        client = project.get_openai_client(**kwargs)
+        logger.info("OpenAI client base_url=%s", getattr(client, "base_url", "<unknown>"))
+        return client
 
     def resolve_agent(self, model: str | None) -> str:
         """Map an incoming ``model`` string to a Foundry agent name."""
@@ -74,12 +93,53 @@ class FoundryClient:
         )
 
     def _prepare(self, payload: Mapping[str, Any]) -> tuple[dict[str, Any], dict[str, Any]]:
-        body = {k: v for k, v in payload.items() if k not in _DROPPED_KEYS}
-        agent = self.resolve_agent(payload.get("model"))
-
+        # Drop control/unknown keys and any null-valued fields. Some clients
+        # (e.g. Codex) send keys like ``reasoning: null``; Foundry rejects a null
+        # where it expects an object, so omit them entirely rather than forward.
+        use_agent = self._settings.use_agent
+        dropped = _ALWAYS_DROPPED | _AGENT_DROPPED if use_agent else _ALWAYS_DROPPED
+        body = {
+            k: v
+            for k, v in payload.items()
+            if k not in dropped and v is not None
+        }
         extra_body: dict[str, Any] = dict(payload.get("extra_body") or {})
-        # The caller may not override agent_reference; the shim owns it.
-        extra_body["agent_reference"] = {"name": agent, "type": "agent_reference"}
+
+        if use_agent:
+            agent = self.resolve_agent(payload.get("model"))
+            # The caller may not override agent_reference; the shim owns it.
+            ref: dict[str, Any] = {"name": agent, "type": "agent_reference"}
+            if self._settings.agent_version:
+                ref["version"] = self._settings.agent_version
+            extra_body["agent_reference"] = ref
+            logger.debug(
+                "Foundry call (agent): agent=%s version=%s body_keys=%s",
+                agent,
+                self._settings.agent_version,
+                sorted(body),
+            )
+        else:
+            # Model-passthrough: talk to a plain deployment so client-side tools
+            # (Jupyter MCP) flow through. Pin the deployment name if configured;
+            # otherwise forward the caller's ``model`` as-is.
+            if self._settings.model_deployment:
+                body["model"] = self._settings.model_deployment
+            logger.debug(
+                "Foundry call (model): model=%s body_keys=%s",
+                body.get("model"),
+                sorted(body),
+            )
+        if logger.isEnabledFor(logging.DEBUG):
+            import json
+
+            try:
+                logger.debug(
+                    "Outbound body=%s extra_body=%s",
+                    json.dumps(body, default=str)[:8000],
+                    json.dumps(extra_body, default=str)[:8000],
+                )
+            except Exception:  # noqa: BLE001
+                logger.debug("Outbound body=%r extra_body=%r", body, extra_body)
         return body, extra_body
 
     def create_response(self, payload: Mapping[str, Any]) -> dict[str, Any]:

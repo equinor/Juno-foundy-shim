@@ -1,0 +1,8 @@
+model = "GPT5-Juno"
+model_provider = "foundry-agent"
+
+[model_providers.foundry-agent]
+name     = "Foundry Agent Shim"
+base_url = "http://127.0.0.1:8080/v1"
+wire_api = "responses"
+env_key  = "SHIM_API_KEY"

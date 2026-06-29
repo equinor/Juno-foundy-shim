@@ -15,9 +15,17 @@ def main(argv: list[str] | None = None) -> int:  # noqa: ARG001 - reserved for f
         print(f"[foundry-shim] configuration error: {exc}", file=sys.stderr)
         return 2
 
+    level = getattr(logging, settings.log_level, logging.INFO)
+    handlers: list[logging.Handler] = [logging.StreamHandler(sys.stderr)]
+    if settings.log_file:
+        try:
+            handlers.append(logging.FileHandler(settings.log_file))
+        except OSError as exc:
+            print(f"[foundry-shim] cannot open log file {settings.log_file}: {exc}", file=sys.stderr)
     logging.basicConfig(
-        level=getattr(logging, settings.log_level, logging.INFO),
+        level=level,
         format="%(asctime)s %(levelname)s %(name)s %(message)s",
+        handlers=handlers,
     )
 
     # Imported here so a config error exits before pulling in the web stack.
@@ -27,10 +35,11 @@ def main(argv: list[str] | None = None) -> int:  # noqa: ARG001 - reserved for f
 
     app = create_app(settings)
     logging.getLogger("foundry_shim").info(
-        "Starting Foundry Agent Shim on %s:%s (chat_completions=%s)",
+        "Starting Foundry Agent Shim on %s:%s (chat_completions=%s, log_file=%s)",
         settings.bind_host,
         settings.bind_port,
         settings.enable_chat_completions,
+        settings.log_file,
     )
     uvicorn.run(
         app,

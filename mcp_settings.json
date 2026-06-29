@@ -1,0 +1,24 @@
+{
+  "//": "Jupyter AI 3.x MCP settings. Lands at ~/.jupyter/mcp_settings.json in each",
+  "//2": "user's workspace (copied from the image by the Nebari postStart hook).",
+  "//3": "Restart JupyterLab after changes. All servers become available to every persona.",
+
+  "mcp_servers": [
+    {
+      "//": "LOCAL: notebook + file tools (edit notebooks, open files, run cells).",
+      "//2": "Installed in the image via the jupyter-server-mcp package.",
+      "name": "Notebook Tools",
+      "command": "jupyter-server-mcp",
+      "args": []
+    },
+    {
+      "//": "CLOUD: Foundry MCP Server (preview). Exposes Foundry knowledge bases,",
+      "//2": "models, and configured agents as tools. Auth is Microsoft Entra ID.",
+      "//3": "CAVEAT: the public preview uses an interactive On-Behalf-Of sign-in; see",
+      "//4": "the notes below about headless/multi-user auth before relying on this.",
+      "type": "http",
+      "name": "Foundry MCP Server",
+      "url": "https://mcp.ai.azure.com"
+    }
+  ]
+}
